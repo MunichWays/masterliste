@@ -1,4 +1,5 @@
-import {createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync} from 'fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'fs';
+import {downloadOsm} from './download_osm.mjs';
 import osmRead from 'osm-read';
 import crypto from 'crypto';
 import {buildHappyBikeLevelGeoJson} from './happy_bike_level.mjs';
@@ -198,24 +199,7 @@ allFeatures.forEach(f => {
 
 if (!existsSync("map.osm.pbf")) {
     console.log(`downloading latest OSM data ...`);
-    const response = await fetch("https://download.geofabrik.de/europe/germany/bayern/oberbayern-latest.osm.pbf");
-    const reader = response.body.getReader();
-    const writeStream = createWriteStream("map.osm.pbf");
-    const responseSize = response.headers.get("Content-Length");
-    const progressInterval = setInterval(() => {
-        const progress = Math.floor(writeStream.bytesWritten / responseSize * 100);
-        console.log(`download ${progress}% complete ...`);
-    }, 1000);
-    while (true) {
-        const {value, done} = await reader.read();
-        if (done === true) {
-            writeStream.close();
-            break;
-        }
-        writeStream.write(value);
-    }
-    clearInterval(progressInterval);
-    console.log("download done.");
+    await downloadOsm("map.osm.pbf");
 } else {
     console.log("OSM data already exists, skipping download.");
 }
