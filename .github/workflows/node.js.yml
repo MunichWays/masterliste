@@ -104,6 +104,8 @@ jobs:
           sudo apt-get install --yes lftp
 
       - name: Upload GeoJSON files to webspace
+        # A stalled FTP connection hung for two hours on 2026-12-14.
+        timeout-minutes: 15
         shell: bash
         env:
           FTP_SERVER: ${{ vars.FTP_SERVER }}
@@ -125,6 +127,9 @@ jobs:
           set ftp:ssl-protect-data yes
           set ssl:verify-certificate yes
           set ssl:check-hostname no
+          set net:timeout 60
+          set net:max-retries 3
+          set net:reconnect-interval-base 10
 
           set cmd:fail-exit no
           mkdir -p "$FTP_SAVE_PATH"
@@ -137,6 +142,7 @@ jobs:
           EOF
 
       - name: Verify FTP upload
+        timeout-minutes: 10
         shell: bash
         env:
           FTP_SERVER: ${{ vars.FTP_SERVER }}
@@ -164,6 +170,9 @@ jobs:
             set ftp:ssl-protect-data yes
             set ssl:verify-certificate yes
             set ssl:check-hostname no
+            set net:timeout 60
+            set net:max-retries 3
+            set net:reconnect-interval-base 10
             chmod 644 "$FTP_TARGET_PATH/$file"
             chmod 644 "$FTP_SAVE_PATH/$backup"
             cls "$FTP_TARGET_PATH/$file"
