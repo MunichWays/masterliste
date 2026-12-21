@@ -1,10 +1,50 @@
 # Masterliste
 
-Webanwendung um die Einträge der [MunichWays Masterliste](https://docs.google.com/spreadsheets/d/1PZ_4oEh7ycMILtyvlzan2lax4qjPPQeQLvmxTJbDpds/edit?usp=sharing) mit OSM zu verknüpfen.
+Werkzeug und Export-Pipeline zur [MunichWays Masterliste](https://docs.google.com/spreadsheets/d/1PZ_4oEh7ycMILtyvlzan2lax4qjPPQeQLvmxTJbDpds/edit?usp=sharing).
+Teil der [MunichWays-Übersicht](https://github.com/MunichWays).
+
+*English: the Masterliste is an optional Google Sheet with extra details for
+Munich (priority routes, photos, demands, planning status). This repository
+holds the tool that links its entries with OpenStreetMap and the weekly GitHub
+Actions export of the resulting GeoJSON files.*
+
+## Worum geht es
+
+Die Masterliste ist eine Google-Tabelle von MunichWays mit **zusätzlichen
+Details für München**: RadlVorrang-Routen, Fotos, Forderungen, Planungs- und
+Umsetzungsstand, Geheimtipps. Sie ist ein optionaler Zusatz. Die Grundlage
+von RadlNavi und App ist OpenStreetMap: weltweit eine Basis-Färbung, in Bayern
+die Bewertung über `class:bicycle` und die
+[MunichWays Formel](https://radlnavi.munichways.de/formel/). Siehe die
+[MunichWays-Übersicht](https://github.com/MunichWays).
+
+Dieses Repository enthält zwei Dinge:
+
+1. **Mapping-Oberfläche** (`npm start`): eine Webanwendung im Browser, mit der
+   man Einträge der Masterliste den passenden Wegen in OpenStreetMap zuordnet.
+   Sie braucht eine Google-Anmeldung mit Zugriff auf die Masterliste.
+2. **GeoJSON-Export** (`create_geojson.mjs`): verbindet Masterliste und OSM-Daten
+   zu den V20- und Happy-Bike-Level-Dateien. Ein GitHub-Workflow veröffentlicht
+   sie jeden Sonntag auf `https://www.munichways.de/App/` und in Google Drive.
+
+Wer die Dateien nutzt: die MunichWays App (München-Details), RadlNavi (Geheimtipps im
+Entdecken-Routing, Straßendetails) und
+[radlvorrangnetz-export](https://github.com/MunichWays/radlvorrangnetz-export)
+(Karten auf der Website).
+
+## Was geht lokal ohne Google-Zugang
+
+- Tests: `npm test`
+- Happy-Bike-Level-Dateien aus einer vorhandenen V20-Datei erzeugen, z. B. aus
+  `https://www.munichways.de/App/IST_RadlVorrangNetz_MunichWays_V20.geojson`
+  (siehe unten `npm run build:happy-bike-level`).
+
+Für die Mapping-Oberfläche und den vollständigen Export braucht man Zugriff
+auf die Masterliste bzw. das Servicekonto. Bitte beim MunichWays-Team anfragen.
 
 ## Installation
 
-1. NPM und Node müssen lokal installiert sein (bspw. über https://nodejs.org/en/download/).
+1. Node.js 24 und npm müssen lokal installiert sein (bspw. über https://nodejs.org/en/download/).
 2. Installation der Abhängigkeiten über `npm install`.
 3. Starten der Anwendung über `npm start`.
 
