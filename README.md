@@ -3,6 +3,10 @@
 Werkzeug und Export-Pipeline zur [MunichWays Masterliste](https://docs.google.com/spreadsheets/d/1PZ_4oEh7ycMILtyvlzan2lax4qjPPQeQLvmxTJbDpds/edit?usp=sharing).
 Teil der [MunichWays-Übersicht](https://github.com/MunichWays).
 
+*English: mapping tool that links entries of the MunichWays Masterliste
+(a Google Sheet rating Munich's cycling routes) with OpenStreetMap, and a weekly
+GitHub Actions export of the resulting GeoJSON files.*
+
 ## Worum geht es
 
 Die Masterliste ist eine Google-Tabelle, in der MunichWays seit 2017 Strecken
