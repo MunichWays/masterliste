@@ -1,0 +1,28 @@
+name: Retry failed GeoJSON build
+
+# Geofabrik sometimes refuses connections for a while. The quick retries in
+# download_osm.mjs cannot bridge that, so rerun later, on a new runner.
+on:
+  workflow_run:
+    workflows: ['Build and publish MunichWays GeoJSON']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    # Only the first attempt starts this job; it handles all further attempts.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rerun after 15, 60 and 120 minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+        run: bash scripts/retry_failed_run.sh 15 60 120
