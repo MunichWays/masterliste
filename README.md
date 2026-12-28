@@ -136,6 +136,11 @@ In Google Drive liegen nur die aktuellen Dateien; der Workflow erzeugt dort
 keine Sicherungskopien. Bestehende Dateien werden aktualisiert, damit ihre IDs
 und Links erhalten bleiben.
 
+Schlägt das Erzeugen der Dateien fehl, etwa weil Geofabrik gerade nicht
+erreichbar ist, startet „Retry failed GeoJSON build“ den Lauf nach 15, dann
+nach weiteren 60 und 120 Minuten neu. Fehler beim Hochladen werden nicht
+automatisch wiederholt.
+
 Die FTP-Veröffentlichung übernimmt die lftp-Schritte aus dem
 [radlvorrangnetz-export-Workflow](https://github.com/MunichWays/radlvorrangnetz-export/blob/main/.github/workflows/export.yml).
 Das FTP-Konto startet bereits im Web-Verzeichnis `App/`: Aktuelle Dateien
