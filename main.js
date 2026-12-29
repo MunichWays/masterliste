@@ -1,5 +1,6 @@
 import * as turf from '@turf/turf';
 import {displayOsmTags} from './cycling_attributes.mjs';
+import {saveMappingFile} from './mapping_file.mjs';
 import OlMap from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/Tile';
@@ -138,7 +139,24 @@ const createFile = async (name, content) => {
         },
         body: data,
     });
+    if (!response.ok) {
+        throw new Error(`Drive-Datei konnte nicht angelegt werden (${response.status}): ${await response.text()}`);
+    }
     return response.json();
+};
+
+const findFileId = async (name) => {
+    const query = `name='${name}' and '${FOLDER_ID}' in parents and trashed=false`;
+    const response = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}`, {
+        headers: {
+            "Authorization": `Bearer ${accessToken}`,
+        },
+    });
+    if (!response.ok) {
+        throw new Error(`Drive-Abfrage fehlgeschlagen (${response.status}): ${await response.text()}`);
+    }
+    const { files } = await response.json();
+    return files?.[0]?.id;
 };
 
 const updateFile = async (id, content) => {
@@ -525,17 +543,7 @@ async function editRow(row) {
 
         loadingStage = "Google-Drive-Dateisuche";
         hintElement.innerHTML = "<h2>Vorhandene Zuordnung wird gesucht ...</h2>";
-        const query = `name='${munichwaysId}.json' and '${FOLDER_ID}' in parents and trashed=false`;
-        const filesResponse = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}`, {
-            headers: {
-                "Authorization": `Bearer ${accessToken}`,
-            },
-        });
-        if (!filesResponse.ok) {
-            throw new Error(`Drive-Abfrage fehlgeschlagen (${filesResponse.status}): ${await filesResponse.text()}`);
-        }
-        const { files } = await filesResponse.json();
-        existingFileId = files?.[0]?.id;
+        existingFileId = await findFileId(`${munichwaysId}.json`);
         if (existingFileId) {
             loadingStage = "Google-Drive-Dateidownload";
             hintElement.innerHTML = "<h2>Vorhandene Zuordnung wird geladen ...</h2>";
@@ -668,13 +676,14 @@ async function saveResult() {
             }
         });
 
-        if (existingFileId) {
-            console.log(`updating file ${existingFileId}`);
-            await updateFile(existingFileId, JSON.stringify(featureCollection));
-        } else {
-            console.log(`creating file ${munichwaysId}.json`);
-            await createFile(`${munichwaysId}.json`, JSON.stringify(featureCollection));
-        }
+        existingFileId = await saveMappingFile({
+            fileId: existingFileId,
+            name: `${munichwaysId}.json`,
+            content: JSON.stringify(featureCollection),
+            findFileId,
+            createFile,
+            updateFile,
+        });
 
         resetControls(true, true, true);
         setUnsavedChanges(false);
