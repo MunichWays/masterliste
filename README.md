@@ -29,7 +29,7 @@ Dieses Repository enthält zwei Dinge:
 
 Wer die Dateien nutzt: die MunichWays App (München-Details), RadlNavi (Geheimtipps im
 Entdecken-Routing, Straßendetails) und
-[radlvorrangnetz-export](https://github.com/MunichWays/radlvorrangnetz-export)
+[munichways-daten](https://github.com/MunichWays/munichways-daten)
 (Karten auf der Website).
 
 ## Was geht lokal ohne Google-Zugang
@@ -142,7 +142,7 @@ nach weiteren 60 und 120 Minuten neu. Fehler beim Hochladen werden nicht
 automatisch wiederholt.
 
 Die FTP-Veröffentlichung übernimmt die lftp-Schritte aus dem
-[radlvorrangnetz-export-Workflow](https://github.com/MunichWays/radlvorrangnetz-export/blob/main/.github/workflows/export.yml).
+[munichways-daten-Workflow](https://github.com/MunichWays/munichways-daten/blob/main/.github/workflows/export.yml).
 Das FTP-Konto startet bereits im Web-Verzeichnis `App/`: Aktuelle Dateien
 werden nach `.` hochgeladen, datierte Kopien nach `/save` (Web-Pfad `App/save/`).
 Archiviert werden die neu erzeugten Dateien des jeweiligen Laufs, beispielsweise
