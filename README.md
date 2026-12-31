@@ -51,6 +51,17 @@ auf die Masterliste bzw. das Servicekonto. Bitte beim MunichWays-Team anfragen.
 ## Bedienung
 https://github.com/MunichWays/masterliste/wiki
 
+Im Feld „gehe direkt zu“ funktionieren `unique_id` (z. B. `12912`), die ganze
+`MunichWays_ID` (z. B. `LHM-West.BA21_12912_RV04`) und die Zeilennummer im Blatt
+`webapp`. Die `unique_id` hat Vorrang; sie beginnt bei 10000.
+
+**Zuordnungen hängen nur an der `unique_id`.** Bezirk und Streckennummer in der
+`MunichWays_ID` dürfen sich ändern, die Zuordnung bleibt (`munichways_id.mjs`).
+Dateien in Google Drive behalten dabei ihren alten Namen; beim nächsten Speichern
+steht die neue `MunichWays_ID` im Inhalt. Gibt es zu einer `unique_id` mehrere
+Dateien, zählt die mit der heutigen `MunichWays_ID`, sonst die zuletzt geänderte.
+Die `unique_id` selbst darf nie geändert oder neu vergeben werden.
+
 ## Entwicklerinfo
 
 - `npm start` erstellt zuerst `dist/main.js` und startet danach `server.mjs` auf Port 8080.

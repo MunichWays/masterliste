@@ -1,6 +1,8 @@
 import * as turf from '@turf/turf';
 import {displayOsmTags} from './cycling_attributes.mjs';
 import {saveMappingFile} from './mapping_file.mjs';
+import {createMappingFiles} from './mapping_files.mjs';
+import {findRow, uniqueId} from './munichways_id.mjs';
 import OlMap from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/Tile';
@@ -145,19 +147,48 @@ const createFile = async (name, content) => {
     return response.json();
 };
 
-const findFileId = async (name) => {
-    const query = `name='${name}' and '${FOLDER_ID}' in parents and trashed=false`;
-    const response = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}`, {
+const listMappingFiles = async (since) => {
+    const query = `'${FOLDER_ID}' in parents and trashed=false${since ? ` and modifiedTime > '${since}'` : ""}`;
+    const result = [];
+    let pageToken = null;
+    do {
+        const params = new URLSearchParams({
+            q: query,
+            pageSize: "1000",
+            fields: "nextPageToken,files(id,name,modifiedTime)",
+            ...pageToken ? { pageToken } : {},
+        });
+        const response = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?${params}`, {
+            headers: {
+                "Authorization": `Bearer ${accessToken}`,
+            },
+        });
+        if (!response.ok) {
+            throw new Error(`Drive-Abfrage fehlgeschlagen (${response.status}): ${await response.text()}`);
+        }
+        const data = await response.json();
+        result.push(...data.files ?? []);
+        pageToken = data.nextPageToken;
+    } while (pageToken);
+    return result;
+};
+
+const isMappingFileAvailable = async (id) => {
+    const response = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${id}?fields=trashed`, {
         headers: {
             "Authorization": `Bearer ${accessToken}`,
         },
     });
+    if (response.status === 404) {
+        return false;
+    }
     if (!response.ok) {
         throw new Error(`Drive-Abfrage fehlgeschlagen (${response.status}): ${await response.text()}`);
     }
-    const { files } = await response.json();
-    return files?.[0]?.id;
+    return !(await response.json()).trashed;
 };
+
+const mappingFiles = createMappingFiles({ listFiles: listMappingFiles, isAvailable: isMappingFileAvailable });
 
 const updateFile = async (id, content) => {
     const response = await fetchWithTimeout(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, {
@@ -543,7 +574,7 @@ async function editRow(row) {
 
         loadingStage = "Google-Drive-Dateisuche";
         hintElement.innerHTML = "<h2>Vorhandene Zuordnung wird gesucht ...</h2>";
-        existingFileId = await findFileId(`${munichwaysId}.json`);
+        existingFileId = await mappingFiles.find(munichwaysId);
         if (existingFileId) {
             loadingStage = "Google-Drive-Dateidownload";
             hintElement.innerHTML = "<h2>Vorhandene Zuordnung wird geladen ...</h2>";
@@ -562,6 +593,7 @@ async function editRow(row) {
         }
 
         infoElement.innerHTML = `<h3>Masterlisten Element #${row}</h3>
+  <b>unique_id</b>:&nbsp;${uniqueId(munichwaysId) ?? "fehlt"}<br />
   <b>MunichWays_ID</b>:&nbsp;${munichwaysId}<br />
   <b>Name</b>: ${munichwaysName}<br />
   <b>Farbe</b>: ${munichwaysFarbe}<br />
@@ -680,7 +712,7 @@ async function saveResult() {
             fileId: existingFileId,
             name: `${munichwaysId}.json`,
             content: JSON.stringify(featureCollection),
-            findFileId,
+            findFileId: () => mappingFiles.find(munichwaysId),
             createFile,
             updateFile,
         });
@@ -696,7 +728,8 @@ async function saveResult() {
 
 const batchSize = 5000;
 let currentIndex = 1;
-const rowNumByMunichWaysId = new Map();
+const rowByUniqueId = new Map();
+let rowCount = 0;
 let rowsReturned = 0;
 
 async function initializeApp() {
@@ -708,11 +741,18 @@ async function initializeApp() {
                 const [
                     munichWaysId,
                 ] = rows[i];
-                rowNumByMunichWaysId.set(munichWaysId, currentIndex + parseInt(i));
+                const rowNum = currentIndex + parseInt(i);
+                const unique = uniqueId(munichWaysId);
+                if (unique) {
+                    rowByUniqueId.set(unique, rowNum);
+                }
+                rowCount = Math.max(rowCount, rowNum);
             }
             currentIndex += batchSize;
         } while (rowsReturned >= batchSize);
 
+        hintElement.innerHTML = "<h2>Liste der Zuordnungen wird geladen ...</h2>";
+        await mappingFiles.sync();
         await editRow(currentRow);
     } catch (error) {
         console.error("Initialisierung fehlgeschlagen", error);
@@ -751,19 +791,14 @@ rowNumText.onchange = async (e) => {
         rowNumText.value = currentRow;
         return;
     }
-    let temp = currentRow;
-    currentRow = parseInt(rowNumText.value);
-    if (isNaN(currentRow)) {
-        if (rowNumByMunichWaysId.has(rowNumText.value)) {
-            currentRow = rowNumByMunichWaysId.get(rowNumText.value);
-            await editRow(currentRow);
-            return;
-        }
-
-        currentRow = temp;
+    const row = findRow(rowNumText.value, rowByUniqueId, rowCount);
+    if (row === undefined) {
+        hintElement.innerHTML = "<h2>Nicht gefunden</h2><p></p>";
+        hintElement.querySelector("p").textContent = `„${rowNumText.value.trim()}“ ist weder eine Zeile noch eine unique_id oder MunichWays_ID.`;
         rowNumText.value = currentRow;
         return;
     }
+    currentRow = row;
     await editRow(currentRow);
 };
 
