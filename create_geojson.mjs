@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import {buildHappyBikeLevelGeoJson} from './happy_bike_level.mjs';
 import {buildMunichGeoJson} from './munich_geojson.mjs';
 import {mapCyclingAttributes} from './cycling_attributes.mjs';
+import {baseName, resolveMappingIds, uniqueId} from './munichways_id.mjs';
 
 if (!existsSync("secret.json")) {
     console.log("File secret.json is not present, please create it for an appropriate service account in Google Cloud Console.");
@@ -162,12 +163,16 @@ async function retrieveFileById(id) {
 
 process.stdout.write("Retrieving annotations from Google Drive ");
 let allFeatures = []
+const mappings = [];
 let continuationToken = null;
 do {
     const query = `'${FOLDER_ID}' in parents and trashed=false`;
-    const url = continuationToken == null ?
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}` :
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&pageToken=${continuationToken}`;
+    const params = new URLSearchParams({
+        q: query,
+        fields: "nextPageToken,files(id,name,modifiedTime)",
+        ...continuationToken == null ? {} : {pageToken: continuationToken},
+    });
+    const url = `https://www.googleapis.com/drive/v3/files?${params}`;
     const filesResponse = await fetch(url, {
     headers: {
         "Authorization": `Bearer ${TOKEN}`,
@@ -181,6 +186,16 @@ do {
     continuationToken = nextPageToken;
 
     const featureCollections = await Promise.all(files.map(f => f.id).map(retrieveFileById));
+    featureCollections.forEach((fc, i) => {
+        const ids = new Set((fc.features ?? []).filter(f => f != null).map(f => f.properties.munichways_id));
+        if (ids.size === 0) {
+            // Bewusst leere Zuordnung: Sie zählt auch, sonst käme eine veraltete zurück.
+            ids.add(baseName(files[i].name));
+        }
+        for (const munichWaysId of ids) {
+            mappings.push({munichWaysId, modifiedTime: files[i].modifiedTime});
+        }
+    });
     const featuresList = featureCollections.flatMap(fc => fc.features).filter(f => f != null);
     allFeatures = allFeatures.concat(featuresList);
 
@@ -189,6 +204,18 @@ do {
 
 console.log();
 console.log("loaded", allFeatures.length, "features from Google Drive.")
+console.log()
+
+// Zuordnungen hängen an der unique_id, damit eine geänderte MunichWays_ID sie nicht verliert.
+const currentIdByMappingId = resolveMappingIds(mappings, munichWaysInfoById.keys());
+const renamed = [...currentIdByMappingId].filter(([mappingId, currentId]) => mappingId !== currentId);
+console.log(renamed.length, "mappings found by unique_id although their MunichWays_ID changed.");
+const currentUniqueIds = new Set([...munichWaysInfoById.keys()].map(uniqueId));
+for (const id of new Set(mappings.map(m => m.munichWaysId))) {
+    if (!currentIdByMappingId.has(id) && currentUniqueIds.has(uniqueId(id))) {
+        console.log("ignoring outdated duplicate mapping", id);
+    }
+}
 console.log()
 
 const wayIdToMunichways = new Map();
@@ -294,7 +321,7 @@ function translateClassBicycle(clBicycle) {
 console.log("building GeoJSON for combined data ...");
 const features = [];
 for (const way of bicycleWays) {
-    const munichWaysIds = [...new Set(way.munichways.map(mw => mw.properties.munichways_id))];
+    const munichWaysIds = [...new Set(way.munichways.map(mw => currentIdByMappingId.get(mw.properties.munichways_id)))];
     const mwInfos = munichWaysIds.map(id => munichWaysInfoById.get(id)).filter(info => info !== undefined);
     features.push({
         type: "Feature",
