@@ -152,6 +152,10 @@ erreichbar ist, startet „Retry failed GeoJSON build“ den Lauf nach 15, dann
 nach weiteren 60 und 120 Minuten neu. Fehler beim Hochladen werden nicht
 automatisch wiederholt.
 
+Die OSM-Datei von Geofabrik wird einen Tag lang im GitHub-Cache aufgehoben (der Tag
+beginnt um 03:00 UTC, Geofabrik veröffentlicht nachts). Weitere Läufe am selben Tag,
+auch nach einem Fehler in einem späteren Schritt, laden sie nicht noch einmal herunter.
+
 Die FTP-Veröffentlichung übernimmt die lftp-Schritte aus dem
 [munichways-daten-Workflow](https://github.com/MunichWays/munichways-daten/blob/main/.github/workflows/export.yml).
 Das FTP-Konto startet bereits im Web-Verzeichnis `App/`: Aktuelle Dateien
