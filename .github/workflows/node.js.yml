@@ -49,6 +49,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Geofabrik publishes once a night. Further runs of the same day reuse the file.
+      # The day starts at 03:00 UTC, so a run at midnight does not keep the old file for the whole day.
+      - name: Day of the OSM file
+        id: osm
+        run: echo "day=$(date -u -d '3 hours ago' +%F)" >> "$GITHUB_OUTPUT"
+      - name: Look for the OSM file of the day
+        id: osm-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: map.osm.pbf
+          key: osm-oberbayern-${{ steps.osm.outputs.day }}
       - name: Generate GeoJSON from fresh source data
         env:
           SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
@@ -57,6 +68,14 @@ jobs:
           trap 'rm -f secret.json' EXIT
           printf '%s' "$SERVICE_ACCOUNT_JSON" > secret.json
           node create_geojson.mjs
+      # create_geojson.mjs downloads the file if it is missing. It is kept even if the run fails
+      # afterwards; the file only has this name when the download is complete.
+      - name: Keep the OSM file for the day
+        if: ${{ !cancelled() && steps.osm-cache.outputs.cache-hit != 'true' && hashFiles('map.osm.pbf') != '' }}
+        uses: actions/cache/save@v5
+        with:
+          path: map.osm.pbf
+          key: osm-oberbayern-${{ steps.osm.outputs.day }}
       - uses: actions/upload-artifact@v6
         with:
           name: geojson
